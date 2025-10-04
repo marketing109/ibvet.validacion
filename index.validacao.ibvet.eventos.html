@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Validador de Ingressos - IBVET EVENT</title>
+    
+    <!-- Tailwind CSS & Lucide Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- Swiper JS for Carousel -->
+    <link rel="stylesheet" href="https://unpkg.com/swiper/swiper-bundle.min.css" />
+    <script src="https://unpkg.com/swiper/swiper-bundle.min.js"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Remove o brilho azul no toque em mobile */
+        }
+        body {
+            background-color: #111827; /* bg-gray-900 */
+            color: #f3f4f6; /* text-gray-200 */
+            position: relative; /* Necessário para o pseudo-elemento */
+        }
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('https://res.cloudinary.com/dvkd7amrv/image/upload/v1727308770/ooez01wz7erio6qgo5mk.jpg');
+            background-size: cover;
+            background-position: center;
+            filter: blur(4px) brightness(0.6);
+            z-index: -1; /* Coloca a imagem atrás de todo o conteúdo */
+        }
+
+        .form-input {
+            background-color: #1f2937;
+            border-color: #4b5563;
+            color: white;
+        }
+        .btn-primary {
+            background-color: #4f46e5;
+            color: white;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #4338ca;
+        }
+        .btn-primary:disabled {
+            background-color: #374151;
+            cursor: not-allowed;
+        }
+        .loader {
+            border: 4px solid #ffffff40;
+            border-top: 4px solid #6366f1;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #qr-reader {
+            border: 2px dashed #4b5563;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4f46e5; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+
+        .swiper-container {
+            width: 100%;
+            height: 100%;
+        }
+        .swiper-slide {
+            background-position: center;
+            background-size: cover;
+            width: 65%;
+            max-width: 280px;
+            aspect-ratio: 2 / 3;
+            height: auto;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 1rem;
+            color: white;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.7);
+            font-weight: bold;
+            font-size: 1.1rem;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .swiper-slide-shadow-left,
+        .swiper-slide-shadow-right {
+            border-radius: 1rem;
+        }
+        .swiper-slide.swiper-slide-selected {
+            border-color: #6366f1;
+            box-shadow: 0 0 25px 5px rgba(79, 70, 229, 0.7), 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+        #custom-modal {
+            transition: opacity 0.2s ease-in-out;
+        }
+        #custom-modal-panel {
+            transition: transform 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-75 hidden">
+        <div class="loader"></div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="w-full max-w-sm p-8 space-y-6 bg-gray-900/50 backdrop-blur-sm border border-gray-700 rounded-2xl shadow-2xl">
+        <div id="logo-container" class="flex justify-center h-12 mb-4">
+            <!-- Logo principal será carregado aqui -->
+        </div>
+        <h2 class="text-2xl font-bold text-center text-white">Acesso Restrito</h2>
+        <div id="login-error" class="hidden w-full bg-red-500/20 border border-red-500 text-red-300 text-sm font-semibold px-4 py-3 rounded-lg" role="alert"></div>
+        <form id="login-form" class="w-full space-y-4">
+            <div>
+                <label for="collaborator-email" class="sr-only">Email</label>
+                <input type="email" id="collaborator-email" class="form-input w-full p-3 rounded-lg text-center" placeholder="Seu email de colaborador" required>
+            </div>
+            <div class="relative">
+                <label for="collaborator-password" class="sr-only">Senha</label>
+                <input type="password" id="collaborator-password" class="form-input w-full p-3 rounded-lg text-center pr-12" placeholder="Sua senha" required>
+                <button type="button" class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-white" onclick="togglePasswordVisibility()">
+                    <i data-lucide="eye" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <button type="submit" class="btn-primary w-full !py-3 !text-lg">Entrar</button>
+        </form>
+    </div>
+
+    <!-- Event Selection Screen -->
+    <div id="event-selection-screen" class="hidden w-full h-full flex flex-col bg-gray-900">
+        <div class="flex-shrink-0 px-6 pt-6">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-bold">Selecionar Evento</h2>
+                <button id="logout-btn-event" class="text-gray-400 hover:text-white p-2">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="text-gray-400 mt-1">Olá, <span id="collaborator-name" class="font-semibold"></span>!</div>
+        </div>
+        
+        <div class="flex-grow flex flex-col justify-center min-h-0 py-4 px-6">
+             <div class="swiper-container mySwiper flex-grow">
+                <div class="swiper-wrapper">
+                    <!-- Slides dos eventos serão inseridos aqui pelo JavaScript -->
+                </div>
+            </div>
+            <div class="text-center mt-4 flex-shrink-0">
+                <p id="selected-event-title-carousel" class="font-bold text-lg h-14"></p>
+                <button id="start-validation-btn" class="btn-primary w-full max-w-xs mx-auto !py-3 !text-lg">Iniciar Validação</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Validation Screen -->
+    <div id="validation-screen" class="hidden w-full h-full flex flex-col bg-gray-900">
+        <header class="bg-gray-800 p-4 flex justify-between items-center flex-shrink-0">
+            <div>
+                <h1 id="selected-event-name" class="font-bold text-white truncate max-w-[200px]"></h1>
+                <button id="change-event-btn" class="text-xs text-indigo-400 hover:underline">Trocar Evento</button>
+            </div>
+            <button id="logout-btn-main" class="text-gray-400 hover:text-white p-2">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+            </button>
+        </header>
+
+        <nav class="flex-shrink-0">
+            <div class="flex border-b border-gray-700">
+                <button data-tab="scanner" class="tab-btn flex-1 p-4 font-semibold text-center border-b-2 border-indigo-500 text-indigo-400">
+                    <i data-lucide="scan-line" class="inline-block w-5 h-5 mr-2"></i>Escanear QR Code
+                </button>
+                <button data-tab="search" class="tab-btn flex-1 p-4 font-semibold text-center border-b-2 border-transparent text-gray-400">
+                    <i data-lucide="search" class="inline-block w-5 h-5 mr-2"></i>Buscar por Nome
+                </button>
+            </div>
+        </nav>
+
+        <main class="flex-grow overflow-y-auto p-4 space-y-4">
+            <div id="scanner-view" class="tab-content text-center space-y-4">
+                <div id="qr-reader" class="w-full max-w-md mx-auto aspect-square"></div>
+                <button id="start-scan-btn" class="btn-primary">
+                    <i data-lucide="camera" class="inline-block w-5 h-5 mr-2"></i> Iniciar Câmera
+                </button>
+                <p id="scan-status" class="text-sm text-gray-400"></p>
+            </div>
+            <div id="search-view" class="tab-content hidden space-y-4">
+                <input type="search" id="search-name-input" class="form-input w-full p-3 text-lg rounded-lg" placeholder="Digite o nome ou CPF do participante...">
+                <div id="search-results-container" class="space-y-2"></div>
+            </div>
+
+            <div id="results-container" class="pt-4"></div>
+        </main>
+    </div>
+
+    <div id="custom-modal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 hidden opacity-0">
+        <div id="custom-modal-backdrop" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div id="custom-modal-panel" class="relative w-full max-w-sm bg-gray-800 border border-gray-700 rounded-xl shadow-lg p-6 text-center transform scale-95">
+            <h3 id="custom-modal-title" class="text-lg font-bold text-white">Atenção</h3>
+            <p id="custom-modal-message" class="text-gray-300 my-4"></p>
+            <div id="custom-modal-buttons" class="flex justify-center gap-4">
+                <button id="custom-modal-cancel" class="w-full bg-gray-600 hover:bg-gray-500 text-white font-semibold py-2 px-4 rounded-lg transition-colors">Cancelar</button>
+                <button id="custom-modal-confirm" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const togglePasswordVisibility = () => {
+            const input = document.getElementById('collaborator-password');
+            const button = event.currentTarget;
+            if (!input || !button) return;
+
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            button.innerHTML = isPassword 
+                ? `<i data-lucide="eye-off" class="w-5 h-5"></i>`
+                : `<i data-lucide="eye" class="w-5 h-5"></i>`;
+            
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        };
+    </script>
+    
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, collection, getDocs, updateDoc, arrayUnion, Timestamp, query, where, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyAXz9sXgMCibUB2v3arQb_F0p7rQelgyVM",
+            authDomain: "ibvetevent.firebaseapp.com",
+            projectId: "ibvetevent",
+            storageBucket: "ibvetevent.appspot.com",
+            messagingSenderId: "203858401481",
+            appId: "1:203858401481:web:28a2dff944d1f897cbd518"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        let currentUser = null;
+        let currentCollaboratorData = null; 
+        let allEventsData = [];
+        let siteSettings = {};
+        let selectedEvent = null;
+        let html5QrCode = null;
+        let swiperInstance = null;
+
+        const screens = {
+            login: document.getElementById('login-screen'),
+            eventSelection: document.getElementById('event-selection-screen'),
+            validation: document.getElementById('validation-screen'),
+            loading: document.getElementById('loading-overlay')
+        };
+        const loginForm = document.getElementById('login-form');
+        const resultsContainer = document.getElementById('results-container');
+        
+        const customModal = {
+            el: document.getElementById('custom-modal'),
+            panel: document.getElementById('custom-modal-panel'),
+            title: document.getElementById('custom-modal-title'),
+            message: document.getElementById('custom-modal-message'),
+            confirmBtn: document.getElementById('custom-modal-confirm'),
+            cancelBtn: document.getElementById('custom-modal-cancel'),
+            backdrop: document.getElementById('custom-modal-backdrop'),
+            show: function() {
+                this.el.classList.remove('hidden');
+                setTimeout(() => {
+                    this.el.classList.remove('opacity-0');
+                    this.panel.classList.remove('scale-95');
+                }, 10);
+            },
+            hide: function() {
+                this.el.classList.add('opacity-0');
+                this.panel.classList.add('scale-95');
+                setTimeout(() => this.el.classList.add('hidden'), 200);
+            }
+        };
+
+        const showCustomConfirm = (message, onConfirm, title = "Atenção") => {
+            customModal.title.textContent = title;
+            customModal.message.textContent = message;
+            customModal.confirmBtn.classList.remove('hidden');
+            customModal.cancelBtn.classList.remove('hidden');
+            customModal.cancelBtn.textContent = 'Cancelar';
+            
+            const newConfirmBtn = customModal.confirmBtn.cloneNode(true);
+            customModal.confirmBtn.parentNode.replaceChild(newConfirmBtn, customModal.confirmBtn);
+            customModal.confirmBtn = newConfirmBtn;
+
+            customModal.confirmBtn.onclick = () => {
+                onConfirm();
+                customModal.hide();
+            };
+            customModal.cancelBtn.onclick = () => customModal.hide();
+            customModal.backdrop.onclick = () => customModal.hide();
+            
+            customModal.show();
+        };
+
+        const showCustomAlert = (message, title = "Aviso") => {
+             customModal.title.textContent = title;
+            customModal.message.textContent = message;
+            customModal.confirmBtn.classList.remove('hidden');
+            customModal.confirmBtn.textContent = 'OK';
+            customModal.cancelBtn.classList.add('hidden');
+
+            const newConfirmBtn = customModal.confirmBtn.cloneNode(true);
+            customModal.confirmBtn.parentNode.replaceChild(newConfirmBtn, customModal.confirmBtn);
+            customModal.confirmBtn = newConfirmBtn;
+            
+            customModal.confirmBtn.onclick = () => customModal.hide();
+            customModal.backdrop.onclick = () => customModal.hide();
+
+            customModal.show();
+        };
+
+        const logValidationAction = async (actionDescription) => {
+            if (!auth.currentUser || !currentCollaboratorData) return;
+            try {
+                await addDoc(collection(db, "audit_logs"), {
+                    timestamp: serverTimestamp(),
+                    userEmail: auth.currentUser.email,
+                    userName: currentCollaboratorData.nome || auth.currentUser.email.split('@')[0],
+                    action: actionDescription,
+                    details: {} 
+                });
+            } catch (error) {
+                console.error("Erro ao registrar ação no histórico:", error);
+            }
+        };
+
+        const showScreen = (screenName) => {
+            Object.values(screens).forEach(screen => screen.classList.add('hidden'));
+            if (screens[screenName]) {
+                screens[screenName].classList.remove('hidden');
+            }
+        };
+
+        const showLoading = (isLoading) => screens.loading.classList.toggle('hidden', !isLoading);
+
+        const renderEventCarousel = (eventsToRender) => {
+            const swiperWrapper = document.querySelector('.swiper-wrapper');
+            if (!swiperWrapper) return;
+            
+            swiperWrapper.innerHTML = '';
+            eventsToRender.forEach(event => {
+                swiperWrapper.innerHTML += `
+                    <div class="swiper-slide" style="background-image:url(${event.slideImageUrl})" data-event-id="${event.id}" data-event-title="${event.title}">
+                        <span>${event.title}</span>
+                    </div>`;
+            });
+        };
+
+        const initializeSwiper = () => {
+            if (swiperInstance) {
+                swiperInstance.destroy(true, true);
+            }
+
+            const updateSelectedSlide = (swiper) => {
+                swiper.slides.forEach(slide => slide.classList.remove('swiper-slide-selected'));
+                
+                const activeSlide = swiper.slides[swiper.activeIndex];
+                if (activeSlide) {
+                    activeSlide.classList.add('swiper-slide-selected');
+                    document.getElementById('selected-event-title-carousel').textContent = activeSlide.dataset.eventTitle || '';
+                }
+            };
+
+            swiperInstance = new Swiper(".mySwiper", {
+                 effect: "coverflow",
+                 grabCursor: true,
+                 centeredSlides: true,
+                 slidesPerView: "auto",
+                 loop: allEventsData.length > 2,
+                 coverflowEffect: {
+                     rotate: 50,
+                     stretch: 0,
+                     depth: 100,
+                     modifier: 1,
+                     slideShadows: true,
+                 },
+                 on: {
+                    slideChange: function () {
+                        updateSelectedSlide(this);
+                    },
+                    init: function() {
+                         setTimeout(() => {
+                            updateSelectedSlide(this);
+                         }, 100);
+                    }
+                 }
+            });
+        };
+
+        const loadPublicData = async () => {
+            try {
+                const settingsSnap = await getDoc(doc(db, 'site_settings', 'config'));
+                if (settingsSnap.exists()) {
+                    siteSettings = settingsSnap.data();
+                    if (siteSettings.logoUrl) {
+                        document.getElementById('logo-container').innerHTML = `<img src="${siteSettings.logoUrl}" alt="Logo" class="h-12">`;
+                    }
+                }
+            } catch (err) {
+                console.error("Erro ao carregar dados públicos (logo):", err);
+            }
+        };
+
+        const loadEventDataAndFilter = async () => {
+            showLoading(true);
+            try {
+                const collaboratorAccountId = currentCollaboratorData.accountId;
+                let eventsQuery;
+
+                // Se o colaborador pertence a uma conta de parceiro (tem accountId)
+                if (collaboratorAccountId) {
+                    // Busca apenas os eventos daquele parceiro
+                    eventsQuery = query(collection(db, "events"), where("accountId", "==", collaboratorAccountId));
+                } else {
+                    // Se não tem accountId, é um colaborador do admin principal, então busca TODOS os eventos
+                    eventsQuery = query(collection(db, "events"));
+                }
+                
+                const eventsSnapshot = await getDocs(eventsQuery);
+                let partnerEvents = eventsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                let filteredEvents = [];
+                const assignedEventIds = currentCollaboratorData.assignedEvents || [];
+
+                // Se o colaborador é de um parceiro E tem eventos específicos atribuídos
+                if (collaboratorAccountId && assignedEventIds.length > 0) {
+                    const assignedEventsSet = new Set(assignedEventIds);
+                    filteredEvents = partnerEvents.filter(event => assignedEventsSet.has(event.id));
+                } else {
+                    // Se for colaborador do admin OU se for colaborador de parceiro sem eventos específicos,
+                    // mostra todos os eventos que foram buscados (seja todos do parceiro ou todos do sistema).
+                    filteredEvents = partnerEvents;
+                }
+                
+                allEventsData = filteredEvents;
+                
+                if (allEventsData.length === 0) {
+                    showCustomAlert("Nenhum evento foi encontrado para sua conta. Entre em contato com o organizador.", "Nenhum Evento Encontrado");
+                }
+
+                renderEventCarousel(allEventsData);
+                initializeSwiper();
+
+            } catch (error) {
+                console.error("Erro ao carregar e filtrar eventos:", error);
+                showCustomAlert("Não foi possível carregar os dados dos eventos. Verifique a conexão.", "Erro de Conexão");
+            } finally {
+                showLoading(false);
+            }
+        };
+
+        const displayTicketForValidation = (ticketDoc, collectionName) => {
+            const ticketId = ticketDoc.id;
+            const ticket = ticketDoc.data();
+            const event = allEventsData.find(e => e.id === ticket.eventId);
+            
+            if (!event) {
+                resultsContainer.innerHTML = `<div class="bg-red-500/20 text-red-300 p-4 rounded-lg text-center">Erro: Evento associado a este ingresso não foi encontrado.</div>`;
+                return;
+            }
+
+            let historyHtml = '';
+            const validationLogs = ticket.validationLogs || [];
+            if (validationLogs.length > 0) {
+                const reversedLogs = [...validationLogs].reverse();
+                let logItems = reversedLogs.map(log => {
+                    const date = new Date(log.validatedAt.seconds * 1000);
+                    const formattedDateTime = date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                    const validator = log.validatorName || log.validatorEmail.split('@')[0];
+                    return `<li class="flex justify-between text-sm p-2 bg-gray-700 rounded-md"><span>Validado por: <strong class="font-semibold text-white">${validator}</strong></span> <span class="font-mono text-gray-400">${formattedDateTime}</span></li>`;
+                }).join('');
+                historyHtml = `<div class="mt-4"><h4 class="font-semibold mb-2">Histórico de Entradas</h4><ul class="space-y-1">${logItems}</ul></div>`;
+            }
+
+            let statusInfo = '';
+            let canValidate = false;
+            const isMultiUseEntry = collectionName === 'special_entries';
+
+            if (isMultiUseEntry) {
+                statusInfo = `<div class="bg-blue-500/20 border border-blue-500 text-blue-300 p-3 rounded-lg text-center font-semibold">ENTRADA ESPECIAL (Acesso Livre)</div>`;
+                canValidate = true;
+            } else {
+                const eventDuration = event.durationDays || 1;
+                const today = new Date().toLocaleDateString('pt-BR');
+                const uniqueValidationDays = new Set(validationLogs.map(log => new Date(log.validatedAt.seconds * 1000).toLocaleDateString('pt-BR')));
+                
+                if (ticket.status === 'used' || uniqueValidationDays.size >= eventDuration) {
+                     statusInfo = `<div class="bg-red-500/20 border border-red-500 text-red-300 p-3 rounded-lg text-center font-semibold">ACESSO ESGOTADO</div>`;
+                } else if (uniqueValidationDays.has(today)) {
+                    statusInfo = `<div class="bg-yellow-500/20 border border-yellow-500 text-yellow-300 p-3 rounded-lg text-center font-semibold">ENTRADA JÁ VALIDADA HOJE</div>`;
+                } else if (ticket.status === 'approved' || collectionName === 'courtesy_tickets') {
+                    statusInfo = `<div class="bg-green-500/20 border border-green-500 text-green-300 p-3 rounded-lg text-center font-semibold">ACESSO PERMITIDO</div>`;
+                    canValidate = true;
+                } else {
+                    statusInfo = `<div class="bg-gray-700 p-3 rounded-lg text-center font-semibold text-gray-400">STATUS: ${ticket.status || 'Pendente'}</div>`;
+                }
+            }
+            
+            const name = ticket.userName || ticket.recipientName || ticket.name;
+            const type = ticket.type || ticket.ticketType || 'Participante';
+
+            let validateButtonHtml = '';
+            if (canValidate) {
+                validateButtonHtml = `<button data-id="${ticketId}" data-collection="${collectionName}" class="validate-ticket-btn w-full mt-4 bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 text-lg">Confirmar Entrada</button>`;
+            }
+
+            resultsContainer.innerHTML = `
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                    ${statusInfo}
+                    <div class="text-center my-4">
+                        <h3 class="text-2xl font-bold text-white">${name}</h3>
+                        <p class="text-indigo-400">${type.toUpperCase()}</p>
+                    </div>
+                    ${historyHtml}
+                    ${validateButtonHtml}
+                </div>`;
+            lucide.createIcons();
+        };
+
+        const processTicketId = async (ticketId) => {
+            showLoading(true);
+            resultsContainer.innerHTML = '';
+            try {
+                let ticketFound = false;
+                const collectionsToSearch = ['ticket_requests', 'courtesy_tickets', 'special_entries'];
+                for (const collectionName of collectionsToSearch) {
+                    const ticketRef = doc(db, collectionName, ticketId);
+                    const ticketDoc = await getDoc(ticketRef);
+                    if (ticketDoc.exists()) {
+                        if (ticketDoc.data().eventId === selectedEvent.id) {
+                            displayTicketForValidation(ticketDoc, collectionName);
+                            ticketFound = true;
+                            break;
+                        } else {
+                            resultsContainer.innerHTML = `<div class="bg-red-500/20 text-red-300 p-4 rounded-lg text-center font-semibold">Atenção! Este ingresso pertence a outro evento.</div>`;
+                            return;
+                        }
+                    }
+                }
+                if (!ticketFound) {
+                    resultsContainer.innerHTML = `<div class="bg-red-500/20 text-red-300 p-4 rounded-lg text-center font-semibold">Ingresso não encontrado.</div>`;
+                }
+            } catch (error) {
+                console.error("Erro ao processar ID do ingresso:", error);
+                resultsContainer.innerHTML = `<div class="bg-red-500/20 text-red-300 p-4 rounded-lg text-center font-semibold">Ocorreu um erro na busca.</div>`;
+            } finally {
+                showLoading(false);
+            }
+        };
+        
+        const startValidation = () => {
+            if (!swiperInstance || !swiperInstance.slides[swiperInstance.activeIndex]) {
+                showCustomAlert("Por favor, selecione um evento no carrossel.");
+                return;
+            }
+            const activeSlide = swiperInstance.slides[swiperInstance.activeIndex];
+            const eventId = activeSlide.dataset.eventId;
+            const eventTitle = activeSlide.dataset.eventTitle;
+
+            if (!eventId || !eventTitle) {
+                showCustomAlert("Não foi possível identificar o evento selecionado.");
+                return;
+            }
+            
+            showCustomConfirm(`Confirmar início da validação para o evento:\n"${eventTitle}"?`, () => {
+                selectedEvent = allEventsData.find(e => e.id === eventId);
+                document.getElementById('selected-event-name').textContent = selectedEvent.title;
+                showScreen('validation');
+            }, "Confirmar Evento");
+        };
+
+        const stopValidationAndReturn = () => {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().catch(err => console.error("Erro ao parar o scanner:", err));
+                document.getElementById('start-scan-btn').classList.remove('hidden');
+            }
+            resultsContainer.innerHTML = '';
+            document.getElementById('search-name-input').value = '';
+            document.getElementById('search-results-container').innerHTML = '';
+            selectedEvent = null;
+            showScreen('eventSelection');
+        };
+        
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoading(true);
+            const email = document.getElementById('collaborator-email').value;
+            const password = document.getElementById('collaborator-password').value;
+            const errorDiv = document.getElementById('login-error');
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                errorDiv.textContent = "Email ou senha inválidos.";
+                errorDiv.classList.remove('hidden');
+                showLoading(false);
+            }
+        });
+
+        document.getElementById('start-validation-btn').addEventListener('click', startValidation);
+        document.getElementById('change-event-btn').addEventListener('click', stopValidationAndReturn);
+        
+        [document.getElementById('logout-btn-event'), document.getElementById('logout-btn-main')].forEach(btn => {
+            btn.addEventListener('click', async () => {
+                showCustomConfirm("Deseja realmente sair?", async () => {
+                    await signOut(auth);
+                }, "Sair da Conta");
+            });
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.classList.remove('text-indigo-400', 'border-indigo-500');
+                    btn.classList.add('text-gray-400', 'border-transparent');
+                });
+                button.classList.add('text-indigo-400', 'border-indigo-500');
+                button.classList.remove('text-gray-400', 'border-transparent');
+                
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.add('hidden'));
+                document.getElementById(`${button.dataset.tab}-view`).classList.remove('hidden');
+                resultsContainer.innerHTML = '';
+            });
+        });
+        
+        document.getElementById('start-scan-btn').addEventListener('click', () => {
+            html5QrCode = new Html5Qrcode("qr-reader");
+            const statusP = document.getElementById('scan-status');
+            document.getElementById('start-scan-btn').classList.add('hidden');
+            statusP.textContent = "Apontando câmera...";
+            
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText, decodedResult) => {
+                    if (html5QrCode.isScanning) {
+                        html5QrCode.stop();
+                        document.getElementById('start-scan-btn').classList.remove('hidden');
+                        statusP.textContent = `QR Code lido! Processando...`;
+                    }
+                    processTicketId(decodedText);
+                },
+                (errorMessage) => { /* Ignora erros */ }
+            ).catch((err) => {
+                statusP.textContent = "Erro ao iniciar a câmera.";
+                document.getElementById('start-scan-btn').classList.remove('hidden');
+            });
+        });
+        
+        document.getElementById('search-name-input').addEventListener('input', async (e) => {
+            const searchTerm = e.target.value.trim();
+            const searchResults = document.getElementById('search-results-container');
+            resultsContainer.innerHTML = '';
+            if (searchTerm.length < 3) {
+                searchResults.innerHTML = '';
+                return;
+            }
+
+            searchResults.innerHTML = `<div class="text-center text-gray-400">Buscando...</div>`;
+            try {
+                const collectionsToSearch = ['ticket_requests', 'courtesy_tickets', 'special_entries'];
+                let allResults = [];
+                const searchTermLower = searchTerm.toLowerCase();
+                const cleanedSearchTerm = searchTerm.replace(/[.\-\/]/g, '');
+
+                for (const collectionName of collectionsToSearch) {
+                    const q = query(
+                        collection(db, collectionName),
+                        where("eventId", "==", selectedEvent.id)
+                    );
+                    const snapshot = await getDocs(q);
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const name = (data.userName || data.recipientName || data.name || '').toLowerCase();
+                        const cpf = data.userCpf || '';
+                        const cleanedCpf = cpf.replace(/[.\-\/]/g, '');
+
+                        if (name.includes(searchTermLower) || (cleanedCpf && cleanedCpf.includes(cleanedSearchTerm))) {
+                            allResults.push({ id: doc.id, name: (data.userName || data.recipientName || data.name), collection: collectionName });
+                        }
+                    });
+                }
+                
+                if (allResults.length === 0) {
+                    searchResults.innerHTML = `<div class="text-center text-gray-400">Nenhum resultado encontrado.</div>`;
+                } else {
+                    searchResults.innerHTML = allResults.map(res => 
+                        `<button class="w-full text-left p-3 bg-gray-800 hover:bg-gray-700 rounded-lg" data-id="${res.id}" data-collection="${res.collection}">${res.name}</button>`
+                    ).join('');
+                }
+            } catch (error) {
+                console.error("Erro na busca:", error);
+                searchResults.innerHTML = `<div class="text-center text-red-400">Erro ao buscar.</div>`;
+            }
+        });
+        
+        document.getElementById('search-results-container').addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                processTicketId(e.target.dataset.id);
+            }
+        });
+
+        resultsContainer.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('validate-ticket-btn')) {
+                const button = e.target;
+                const ticketId = button.dataset.id;
+                const collectionName = button.dataset.collection;
+                
+                button.disabled = true;
+                button.textContent = 'Verificando...';
+
+                try {
+                    const ticketRef = doc(db, collectionName, ticketId);
+                    const ticketDoc = await getDoc(ticketRef);
+                    if (!ticketDoc.exists()) throw new Error("Ingresso não encontrado.");
+                    
+                    const logData = {
+                        validatedAt: Timestamp.now(),
+                        validatorEmail: auth.currentUser.email,
+                        validatorName: currentCollaboratorData.nome || auth.currentUser.email.split('@')[0]
+                    };
+
+                    const ticketData = ticketDoc.data();
+                    const name = ticketData.userName || ticketData.recipientName || ticketData.name;
+
+                    if (collectionName === 'special_entries') {
+                        button.textContent = 'Registrando...';
+                        await updateDoc(ticketRef, { validationLogs: arrayUnion(logData) });
+                        await logValidationAction(`Registrou a entrada especial de "${name}" (ID: ${ticketId})`);
+                        displayTicketForValidation(await getDoc(ticketRef), collectionName);
+                        return;
+                    }
+                    
+                    const event = allEventsData.find(ev => ev.id === ticketData.eventId);
+                    const validationLogs = ticketData.validationLogs || [];
+                    const today = new Date().toLocaleDateString('pt-BR');
+                    const uniqueDays = new Set(validationLogs.map(log => new Date(log.validatedAt.seconds * 1000).toLocaleDateString('pt-BR')));
+
+                    if (uniqueDays.has(today)) throw new Error("Este ingresso já foi validado hoje.");
+                    
+                    button.textContent = 'Validando...';
+                    await updateDoc(ticketRef, { validationLogs: arrayUnion(logData) });
+                    
+                    if ((uniqueDays.size + 1) >= (event.durationDays || 1)) {
+                        await updateDoc(ticketRef, { status: 'used' });
+                    }
+                    
+                    await logValidationAction(`Validou a entrada de "${name}" (ID: ${ticketId}) para o dia de hoje.`);
+                    displayTicketForValidation(await getDoc(ticketRef), collectionName);
+
+                } catch (error) {
+                    showCustomAlert(error.message, "Erro na Validação");
+                    button.disabled = false;
+                    button.textContent = 'Confirmar Entrada';
+                }
+            }
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                showLoading(true);
+                try {
+                    const collaboratorDoc = await getDoc(doc(db, "collaborators", user.email));
+                    if (collaboratorDoc.exists() && collaboratorDoc.data().permissions?.validacao) {
+                        currentCollaboratorData = collaboratorDoc.data();
+                        document.getElementById('collaborator-name').textContent = currentCollaboratorData.nome || user.email.split('@')[0];
+                        
+                        await loadEventDataAndFilter(); // Alterado para a nova função de filtro
+                        
+                        showScreen('eventSelection');
+                    } else {
+                        document.getElementById('login-error').textContent = "Você não tem permissão para validar ingressos.";
+                        document.getElementById('login-error').classList.remove('hidden');
+                        await signOut(auth);
+                        showScreen('login');
+                    }
+                } catch(err) {
+                     document.getElementById('login-error').textContent = "Erro ao verificar permissões.";
+                     document.getElementById('login-error').classList.remove('hidden');
+                     await signOut(auth);
+                     showScreen('login');
+                } finally {
+                    showLoading(false);
+                }
+            } else {
+                currentUser = null;
+                currentCollaboratorData = null; 
+                selectedEvent = null;
+                stopValidationAndReturn();
+                showScreen('login');
+            }
+        });
+
+        lucide.createIcons();
+        loadPublicData();
+    </script>
+</body>
+</html>
+
